@@ -38,6 +38,13 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "Firebase Auth UID of the user."
         },
+        "friendCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^AX-[A-Z2-9]+$",
+          "description": "Unique account-creation ID used to add friends."
+        },
         "displayName": {
           "type": "string",
           "minLength": 2,
@@ -52,7 +59,7 @@
         },
         "elo": {
           "type": "integer",
-          "description": "Competitive Elo rating from 0 to 3000."
+          "description": "Competitive Elo rating from 0 to 5000."
         },
         "xp": {
           "type": "integer",
@@ -85,6 +92,26 @@
         "preferences": {
           "$ref": "#/entities/UserPreferences",
           "description": "User settings and preferences."
+        },
+        "equippedTitleId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Currently equipped player title ID."
+        },
+        "unlockedTitleIds": {
+          "type": "array",
+          "description": "List of unlocked player title IDs."
+        },
+        "unlockedMedalIds": {
+          "type": "array",
+          "description": "List of unlocked player medal IDs."
+        },
+        "equippedMedalId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Currently equipped player medal ID."
         },
         "createdAt": {
           "type": "string",
@@ -145,8 +172,8 @@
         },
         "difficulty": {
           "type": "string",
-          "enum": ["facil", "normal", "dificil"],
-          "description": "Difficulty tier."
+          "enum": ["facil", "normal", "dificil", "impossivel"],
+          "description": "Difficulty tier (impossivel exclusive to ranked basico/equacao)."
         },
         "correctCount": {
           "type": "integer",
@@ -212,6 +239,249 @@
         "bestStreak",
         "createdAt"
       ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public summary of a player for friends list and challenges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^AX-[A-Z2-9]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120000
+        },
+        "elo": { "type": "integer" },
+        "level": { "type": "integer" },
+        "equippedTitleId": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "equippedMedalId": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "xp": { "type": "integer" },
+        "totalCorrect": { "type": "integer" },
+        "totalWrong": { "type": "integer" },
+        "totalMatches": { "type": "integer" },
+        "totalTimeSeconds": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "unlockedTitleIds": {
+          "type": "array",
+          "description": "Public list of unlocked title IDs."
+        },
+        "unlockedMedalIds": {
+          "type": "array",
+          "description": "Public list of unlocked medal IDs."
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "friendCode",
+        "displayName",
+        "photoUrl",
+        "elo",
+        "level",
+        "equippedTitleId",
+        "equippedMedalId",
+        "updatedAt"
+      ]
+    },
+    "FriendCodeIndex": {
+      "title": "FriendCodeIndex",
+      "description": "Immutable mapping from unique account friend code to user UID.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^AX-[A-Z2-9]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "uid", "createdAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Symmetric friend request or accepted friendship between two players.",
+      "type": "object",
+      "properties": {
+        "friendshipId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array",
+          "description": "Sorted pair [minUid, maxUid]."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted"]
+        },
+        "lastMessageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "lastMessageSenderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "friendshipId",
+        "requesterId",
+        "recipientId",
+        "participants",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendChatMessage": {
+      "title": "FriendChatMessage",
+      "description": "Immutable real-time chat message between two accepted friends.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendshipId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "friendshipId", "senderId", "text", "createdAt"]
+    },
+    "MentalChallenge": {
+      "title": "MentalChallenge",
+      "description": "Real-time 1v1 Mental mode challenge between two accepted friends.",
+      "type": "object",
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challengerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "opponentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": { "type": "array" },
+        "subMode": { "type": "string", "enum": ["mental"] },
+        "difficulty": { "type": "string", "enum": ["facil", "normal", "dificil"] },
+        "seed": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "completed", "declined", "cancelled"]
+        },
+        "winnerId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "challengerProgress": { "type": "integer" },
+        "challengerCorrect": { "type": "integer" },
+        "challengerWrong": { "type": "integer" },
+        "challengerStreak": { "type": "integer" },
+        "challengerDurationMs": { "type": "integer" },
+        "challengerFinished": { "type": "boolean" },
+        "opponentProgress": { "type": "integer" },
+        "opponentCorrect": { "type": "integer" },
+        "opponentWrong": { "type": "integer" },
+        "opponentStreak": { "type": "integer" },
+        "opponentDurationMs": { "type": "integer" },
+        "opponentFinished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "challengeId",
+        "challengerId",
+        "opponentId",
+        "participants",
+        "subMode",
+        "difficulty",
+        "seed",
+        "questionCount",
+        "status",
+        "winnerId",
+        "challengerProgress",
+        "challengerCorrect",
+        "challengerWrong",
+        "challengerStreak",
+        "challengerDurationMs",
+        "challengerFinished",
+        "opponentProgress",
+        "opponentCorrect",
+        "opponentWrong",
+        "opponentStreak",
+        "opponentDurationMs",
+        "opponentFinished",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -226,6 +496,36 @@
         "$ref": "#/entities/MatchRecord"
       },
       "description": "Immutable match history records belonging to the player."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PublicProfile"
+      },
+      "description": "Non-PII public profile card for friend display and challenges."
+    },
+    "/friendCodes/{code}": {
+      "schema": {
+        "$ref": "#/entities/FriendCodeIndex"
+      },
+      "description": "Exact-match lookup table from unique account-creation ID to user UID."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": {
+        "$ref": "#/entities/Friendship"
+      },
+      "description": "Symmetric friend requests and accepted friendships."
+    },
+    "/friendships/{friendshipId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/FriendChatMessage"
+      },
+      "description": "Real-time 1v1 chat messages between accepted friends."
+    },
+    "/challenges/{challengeId}": {
+      "schema": {
+        "$ref": "#/entities/MentalChallenge"
+      },
+      "description": "Real-time Mental mode friend challenges."
     }
   }
 }

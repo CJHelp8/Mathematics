@@ -1,5 +1,15 @@
 import React from 'react';
-import { Award, Crown, Gem, Hexagon, Shield, ShieldCheck } from 'lucide-react';
+import {
+  Award,
+  Crown,
+  Flame,
+  Gem,
+  Hexagon,
+  Infinity as InfinityIcon,
+  Shield,
+  ShieldCheck,
+  Zap,
+} from 'lucide-react';
 import type { RankInfo } from '../types/game';
 
 interface RankBadgeProps {
@@ -8,7 +18,7 @@ interface RankBadgeProps {
   compactLabelOnMobile?: boolean;
 }
 
-const RANK_STYLE_MAP: Record<
+export const RANK_STYLE_MAP: Record<
   string,
   {
     container: string;
@@ -45,9 +55,24 @@ const RANK_STYLE_MAP: Record<
       'bg-blue-600/15 dark:bg-blue-500/25 border-blue-600/40 dark:border-blue-400/40 text-blue-700 dark:text-blue-300',
     iconClass: 'text-blue-600 dark:text-blue-400',
   },
+  'Grão-Mestre': {
+    container:
+      'bg-violet-500/15 dark:bg-violet-500/20 border-violet-500/40 dark:border-violet-400/40 text-violet-700 dark:text-violet-300',
+    iconClass: 'text-violet-600 dark:text-violet-400',
+  },
+  Transcendente: {
+    container:
+      'bg-rose-500/15 dark:bg-rose-500/20 border-rose-500/40 dark:border-rose-400/40 text-rose-700 dark:text-rose-300',
+    iconClass: 'text-rose-600 dark:text-rose-400',
+  },
+  Infinito: {
+    container:
+      'bg-emerald-500/15 dark:bg-emerald-500/20 border-emerald-500/40 dark:border-emerald-400/40 text-emerald-700 dark:text-emerald-300',
+    iconClass: 'text-emerald-600 dark:text-emerald-400',
+  },
 };
 
-function RankEmblem({ name, className }: { name: string; className: string }) {
+export function RankEmblem({ name, className }: { name: string; className: string }) {
   switch (name) {
     case 'Bronze':
       return <Shield className={className} />;
@@ -61,29 +86,32 @@ function RankEmblem({ name, className }: { name: string; className: string }) {
       return <Hexagon className={className} />;
     case 'Supremo':
       return <Crown className={className} />;
+    case 'Grão-Mestre':
+      return <Flame className={className} />;
+    case 'Transcendente':
+      return <Zap className={className} />;
+    case 'Infinito':
+      return <InfinityIcon className={className} />;
     default:
       return <Shield className={className} />;
   }
 }
 
-export const RankBadge: React.FC<RankBadgeProps> = ({
-  rank,
-  size = 'sm',
-  compactLabelOnMobile = false,
-}) => {
-  const palette = RANK_STYLE_MAP[rank.name] || RANK_STYLE_MAP.Bronze;
-  const padding = size === 'xs' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs';
-  const iconSize = size === 'xs' ? 'w-3.5 h-3.5' : 'w-3.5 h-3.5';
+export const RankBadge: React.FC<RankBadgeProps> = React.memo(
+  ({ rank, size = 'sm', compactLabelOnMobile = false }) => {
+    const palette = RANK_STYLE_MAP[rank.name] || RANK_STYLE_MAP.Bronze;
+    const padding = size === 'xs' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs';
 
-  return (
-    <span
-      title={`Patente atual: ${rank.fullName}`}
-      className={`inline-flex items-center gap-1.5 rounded-lg border font-semibold whitespace-nowrap shrink-0 ${padding} ${palette.container}`}
-    >
-      <RankEmblem name={rank.name} className={`${iconSize} shrink-0 ${palette.iconClass}`} />
-      <span className={compactLabelOnMobile ? 'hidden min-[380px]:inline' : ''}>
-        {rank.fullName}
+    return (
+      <span
+        title={`Patente atual: ${rank.fullName}`}
+        className={`inline-flex items-center gap-1.5 rounded-lg border font-semibold whitespace-nowrap shrink-0 ${padding} ${palette.container}`}
+      >
+        <RankEmblem name={rank.name} className={`w-3.5 h-3.5 shrink-0 ${palette.iconClass}`} />
+        <span className={compactLabelOnMobile ? 'hidden min-[380px]:inline' : ''}>
+          {rank.fullName}
+        </span>
       </span>
-    </span>
-  );
-};
+    );
+  }
+);

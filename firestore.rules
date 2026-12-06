@@ -11,6 +11,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidFriendCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 16 && code.matches('^AX-[A-Z2-9]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -48,18 +52,20 @@ service cloud.firestore {
           'bestStreak', 'preferences', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'displayName', 'photoUrl', 'elo', 'xp', 'level',
+          'uid', 'friendCode', 'displayName', 'photoUrl', 'elo', 'xp', 'level',
           'totalCorrect', 'totalWrong', 'totalMatches', 'totalTimeSeconds',
-          'bestStreak', 'preferences', 'createdAt', 'updatedAt'
+          'bestStreak', 'preferences', 'equippedTitleId', 'unlockedTitleIds',
+          'equippedMedalId', 'unlockedMedalIds', 'createdAt', 'updatedAt'
         ])
         && data.uid == userId
         && isValidId(data.uid)
+        && (!('friendCode' in data) || isValidFriendCode(data.friendCode))
         && data.displayName is string
         && data.displayName.size() >= 2
         && data.displayName.size() <= 40
         && data.photoUrl is string
         && data.photoUrl.size() <= 120000
-        && data.elo is int && data.elo >= 0 && data.elo <= 3000
+        && data.elo is int && data.elo >= 0 && data.elo <= 5000
         && data.xp is int && data.xp >= 0 && data.xp <= 100000000
         && data.level is int && data.level >= 0 && data.level <= 10000
         && data.totalCorrect is int && data.totalCorrect >= 0
@@ -68,6 +74,10 @@ service cloud.firestore {
         && data.totalTimeSeconds is int && data.totalTimeSeconds >= 0
         && data.bestStreak is int && data.bestStreak >= 0
         && isValidPreferences(data.preferences)
+        && (!('equippedTitleId' in data) || (data.equippedTitleId is string && data.equippedTitleId.size() <= 64))
+        && (!('unlockedTitleIds' in data) || (data.unlockedTitleIds is list && data.unlockedTitleIds.size() <= 30 && (data.unlockedTitleIds.size() == 0 || data.unlockedTitleIds[0] is string)))
+        && (!('unlockedMedalIds' in data) || (data.unlockedMedalIds is list && data.unlockedMedalIds.size() <= 30 && (data.unlockedMedalIds.size() == 0 || data.unlockedMedalIds[0] is string)))
+        && (!('equippedMedalId' in data) || (data.equippedMedalId is string && data.equippedMedalId.size() <= 64))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -91,18 +101,178 @@ service cloud.firestore {
         && isValidId(data.userId)
         && data.playMode in ['ranked', 'casual', 'mental', 'treino']
         && data.subMode in ['basico', 'mental', 'equacao']
-        && data.difficulty in ['facil', 'normal', 'dificil']
+        && data.difficulty in ['facil', 'normal', 'dificil', 'impossivel']
+        && (data.difficulty != 'impossivel' || (data.playMode == 'ranked' && data.subMode in ['basico', 'equacao']))
         && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 5000
         && data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 5000
         && data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400
-        && data.eloBefore is int && data.eloBefore >= 0 && data.eloBefore <= 10000
-        && data.eloAfter is int && data.eloAfter >= 0 && data.eloAfter <= 3000
-        && data.eloDelta is int && data.eloDelta >= -1000 && data.eloDelta <= 5000
+        && data.eloBefore is int && data.eloBefore >= 0 && data.eloBefore <= 5000
+        && data.eloAfter is int && data.eloAfter >= 0 && data.eloAfter <= 5000
+        && data.eloDelta is int && data.eloDelta >= -5000 && data.eloDelta <= 5000
         && data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 25000
         && data.levelBefore is int && data.levelBefore >= 0 && data.levelBefore <= 10000
         && data.levelAfter is int && data.levelAfter >= data.levelBefore && data.levelAfter <= 10000
         && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 5000
         && data.createdAt == request.time;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'friendCode', 'displayName', 'photoUrl',
+          'elo', 'level', 'equippedTitleId', 'equippedMedalId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'friendCode', 'displayName', 'photoUrl',
+          'elo', 'level', 'equippedTitleId', 'equippedMedalId',
+          'xp', 'totalCorrect', 'totalWrong', 'totalMatches',
+          'totalTimeSeconds', 'bestStreak', 'unlockedTitleIds', 'unlockedMedalIds',
+          'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidFriendCode(data.friendCode)
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 40
+        && data.photoUrl is string
+        && data.photoUrl.size() <= 120000
+        && data.elo is int && data.elo >= 0 && data.elo <= 5000
+        && data.level is int && data.level >= 0 && data.level <= 10000
+        && data.equippedTitleId is string && data.equippedTitleId.size() <= 64
+        && data.equippedMedalId is string && data.equippedMedalId.size() <= 64
+        && (!('xp' in data) || (data.xp is int && data.xp >= 0 && data.xp <= 100000000))
+        && (!('totalCorrect' in data) || (data.totalCorrect is int && data.totalCorrect >= 0))
+        && (!('totalWrong' in data) || (data.totalWrong is int && data.totalWrong >= 0))
+        && (!('totalMatches' in data) || (data.totalMatches is int && data.totalMatches >= 0))
+        && (!('totalTimeSeconds' in data) || (data.totalTimeSeconds is int && data.totalTimeSeconds >= 0))
+        && (!('bestStreak' in data) || (data.bestStreak is int && data.bestStreak >= 0))
+        && (!('unlockedTitleIds' in data) || (data.unlockedTitleIds is list && data.unlockedTitleIds.size() <= 30 && (data.unlockedTitleIds.size() == 0 || data.unlockedTitleIds[0] is string)))
+        && (!('unlockedMedalIds' in data) || (data.unlockedMedalIds is list && data.unlockedMedalIds.size() <= 30 && (data.unlockedMedalIds.size() == 0 || data.unlockedMedalIds[0] is string)))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendCodeDoc(data, code) {
+      return data.keys().hasAll(['code', 'uid', 'createdAt'])
+        && data.keys().hasOnly(['code', 'uid', 'createdAt'])
+        && data.code == code
+        && isValidFriendCode(data.code)
+        && isValidId(data.uid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFriendship(data, friendshipId) {
+      return data.keys().hasAll([
+          'friendshipId', 'requesterId', 'recipientId',
+          'participants', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'friendshipId', 'requesterId', 'recipientId',
+          'participants', 'status', 'lastMessageText', 'lastMessageSenderId',
+          'lastMessageAt', 'createdAt', 'updatedAt'
+        ])
+        && data.friendshipId == friendshipId
+        && isValidId(data.friendshipId)
+        && isValidId(data.requesterId)
+        && isValidId(data.recipientId)
+        && data.requesterId != data.recipientId
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.participants[0] is string
+        && data.participants[1] is string
+        && data.participants[0] < data.participants[1]
+        && data.friendshipId == (data.participants[0] + '_' + data.participants[1])
+        && data.requesterId in data.participants
+        && data.recipientId in data.participants
+        && data.status in ['pending', 'accepted']
+        && (!('lastMessageText' in data) || (data.lastMessageText is string && data.lastMessageText.size() >= 1 && data.lastMessageText.size() <= 500))
+        && (!('lastMessageSenderId' in data) || (isValidId(data.lastMessageSenderId) && data.lastMessageSenderId in data.participants))
+        && (!('lastMessageAt' in data) || data.lastMessageAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isAcceptedFriendship(friendshipId) {
+      return exists(/databases/$(database)/documents/friendships/$(friendshipId))
+        && get(/databases/$(database)/documents/friendships/$(friendshipId)).data.status == 'accepted';
+    }
+
+    function isAcceptedFriendshipParticipant(friendshipId) {
+      return isVerifiedUser()
+        && isAcceptedFriendship(friendshipId)
+        && request.auth.uid in get(/databases/$(database)/documents/friendships/$(friendshipId)).data.participants;
+    }
+
+    function isValidChatMessage(data, friendshipId, messageId) {
+      return data.keys().hasAll(['messageId', 'friendshipId', 'senderId', 'text', 'createdAt'])
+        && data.keys().hasOnly(['messageId', 'friendshipId', 'senderId', 'text', 'createdAt'])
+        && data.messageId == messageId
+        && isValidId(data.messageId)
+        && data.friendshipId == friendshipId
+        && isValidId(data.friendshipId)
+        && isValidId(data.senderId)
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChallenge(data, challengeId) {
+      return data.keys().hasAll([
+          'challengeId', 'challengerId', 'opponentId', 'participants',
+          'subMode', 'difficulty', 'seed', 'questionCount', 'status', 'winnerId',
+          'challengerProgress', 'challengerCorrect', 'challengerWrong',
+          'challengerStreak', 'challengerDurationMs', 'challengerFinished',
+          'opponentProgress', 'opponentCorrect', 'opponentWrong',
+          'opponentStreak', 'opponentDurationMs', 'opponentFinished',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'challengeId', 'challengerId', 'opponentId', 'participants',
+          'subMode', 'difficulty', 'seed', 'questionCount', 'status', 'winnerId',
+          'challengerProgress', 'challengerCorrect', 'challengerWrong',
+          'challengerStreak', 'challengerDurationMs', 'challengerFinished',
+          'opponentProgress', 'opponentCorrect', 'opponentWrong',
+          'opponentStreak', 'opponentDurationMs', 'opponentFinished',
+          'createdAt', 'updatedAt'
+        ])
+        && data.challengeId == challengeId
+        && isValidId(data.challengeId)
+        && isValidId(data.challengerId)
+        && isValidId(data.opponentId)
+        && data.challengerId != data.opponentId
+        && data.participants is list
+        && data.participants.size() == 2
+        && data.participants[0] is string
+        && data.participants[1] is string
+        && data.participants[0] < data.participants[1]
+        && data.challengerId in data.participants
+        && data.opponentId in data.participants
+        && data.subMode == 'mental'
+        && data.difficulty in ['facil', 'normal', 'dificil']
+        && data.seed is int && data.seed >= 1 && data.seed <= 2147483647
+        && data.questionCount is int && data.questionCount == 10
+        && data.status in ['pending', 'in_progress', 'completed', 'declined', 'cancelled']
+        && data.winnerId is string && data.winnerId.size() <= 128
+        && (
+          data.winnerId == ''
+          || data.winnerId == 'draw'
+          || data.winnerId == data.challengerId
+          || data.winnerId == data.opponentId
+        )
+        && data.challengerProgress is int && data.challengerProgress >= 0 && data.challengerProgress <= data.questionCount
+        && data.challengerCorrect is int && data.challengerCorrect >= 0 && data.challengerCorrect <= data.questionCount
+        && data.challengerWrong is int && data.challengerWrong >= 0 && data.challengerWrong <= data.questionCount
+        && data.challengerStreak is int && data.challengerStreak >= 0 && data.challengerStreak <= data.questionCount
+        && data.challengerDurationMs is int && data.challengerDurationMs >= 0 && data.challengerDurationMs <= 3600000
+        && data.challengerFinished is bool
+        && data.opponentProgress is int && data.opponentProgress >= 0 && data.opponentProgress <= data.questionCount
+        && data.opponentCorrect is int && data.opponentCorrect >= 0 && data.opponentCorrect <= data.questionCount
+        && data.opponentWrong is int && data.opponentWrong >= 0 && data.opponentWrong <= data.questionCount
+        && data.opponentStreak is int && data.opponentStreak >= 0 && data.opponentStreak <= data.questionCount
+        && data.opponentDurationMs is int && data.opponentDurationMs >= 0 && data.opponentDurationMs <= 3600000
+        && data.opponentFinished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     match /users/{userId} {
@@ -130,23 +300,50 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
+          // Action: Claim initial unique friendCode once (for pre-existing accounts)
+          (
+            !('friendCode' in existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['friendCode', 'updatedAt'])
+            && 'friendCode' in incoming()
+            && existsAfter(/databases/$(database)/documents/friendCodes/$(incoming().friendCode))
+          )
+          ||
           // Action: Profile Identity Edit
           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])
           ||
           // Action: Settings / Preferences Edit
           incoming().diff(existing()).affectedKeys().hasOnly(['preferences', 'updatedAt'])
           ||
-          // Action: Atomic Match Progression Commit
+          // Action: Equipped Title Edit
+          incoming().diff(existing()).affectedKeys().hasOnly(['equippedTitleId', 'updatedAt'])
+          ||
+          // Action: Unlocked Titles Sync
+          incoming().diff(existing()).affectedKeys().hasOnly(['unlockedTitleIds', 'updatedAt'])
+          ||
+          // Action: Unlocked Medals Sync
+          incoming().diff(existing()).affectedKeys().hasOnly(['unlockedMedalIds', 'updatedAt'])
+          ||
+          // Action: Equipped Medal Edit
+          incoming().diff(existing()).affectedKeys().hasOnly(['equippedMedalId', 'updatedAt'])
+          ||
+          // Action: Per-Answer Live Elo Update
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['elo', 'updatedAt'])
+            && (incoming().elo - existing().elo) <= 225
+            && (existing().elo - incoming().elo) <= 5
+          )
+          ||
+          // Action: Atomic Match Progression Commit (XP & stats; Elo already updated per answer)
           (
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'elo', 'xp', 'level', 'totalCorrect', 'totalWrong',
-              'totalMatches', 'totalTimeSeconds', 'bestStreak', 'updatedAt'
+              'xp', 'level', 'totalCorrect', 'totalWrong',
+              'totalMatches', 'totalTimeSeconds', 'bestStreak',
+              'unlockedTitleIds', 'unlockedMedalIds', 'updatedAt'
             ])
+            && incoming().elo == existing().elo
             && incoming().totalMatches == existing().totalMatches + 1
             && incoming().xp >= existing().xp
             && (incoming().xp - existing().xp) <= 25000
-            && (incoming().elo - existing().elo) <= 5000
-            && (existing().elo - incoming().elo) <= 1000
             && incoming().level >= existing().level
             && incoming().totalCorrect >= existing().totalCorrect
             && incoming().totalWrong >= existing().totalWrong
@@ -171,6 +368,221 @@ service cloud.firestore {
 
         allow update, delete: if false;
       }
+    }
+
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser();
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && existsAfter(/databases/$(database)/documents/friendCodes/$(incoming().friendCode))
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().friendCode == existing().friendCode
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /friendCodes/{code} {
+      allow get: if isValidFriendCode(code) && isVerifiedUser();
+      allow list: if false;
+
+      allow create: if isValidFriendCode(code)
+        && isOwner(incoming().uid)
+        && isValidFriendCodeDoc(incoming(), code)
+        && !exists(/databases/$(database)/documents/friendCodes/$(code))
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isValidId(friendshipId)
+        && isVerifiedUser()
+        && (resource == null || request.auth.uid in existing().participants);
+
+      allow list: if isVerifiedUser()
+        && request.auth.uid in resource.data.participants;
+
+      allow create: if isValidId(friendshipId)
+        && isOwner(incoming().requesterId)
+        && isValidFriendship(incoming(), friendshipId)
+        && incoming().status == 'pending'
+        && !('lastMessageText' in incoming())
+        && !('lastMessageSenderId' in incoming())
+        && !('lastMessageAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/publicProfiles/$(incoming().recipientId));
+
+      allow update: if isValidId(friendshipId)
+        && isVerifiedUser()
+        && isValidFriendship(incoming(), friendshipId)
+        && incoming().friendshipId == existing().friendshipId
+        && incoming().requesterId == existing().requesterId
+        && incoming().recipientId == existing().recipientId
+        && incoming().participants == existing().participants
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Recipient accepts pending friend request
+          (
+            request.auth.uid == existing().recipientId
+            && existing().status == 'pending'
+            && incoming().status == 'accepted'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action: Accepted friends update latest chat preview metadata
+          (
+            existing().status == 'accepted'
+            && incoming().status == 'accepted'
+            && request.auth.uid in existing().participants
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'updatedAt'
+            ])
+            && incoming().lastMessageSenderId == request.auth.uid
+            && incoming().lastMessageAt == request.time
+          )
+        );
+
+      allow delete: if isValidId(friendshipId)
+        && isVerifiedUser()
+        && request.auth.uid in existing().participants;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(friendshipId)
+          && isValidId(messageId)
+          && isAcceptedFriendshipParticipant(friendshipId);
+
+        allow list: if isValidId(friendshipId)
+          && isAcceptedFriendshipParticipant(friendshipId);
+
+        allow create: if isValidId(friendshipId)
+          && isValidId(messageId)
+          && isAcceptedFriendshipParticipant(friendshipId)
+          && isValidChatMessage(incoming(), friendshipId, messageId)
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /challenges/{challengeId} {
+      allow get: if isValidId(challengeId)
+        && isVerifiedUser()
+        && request.auth.uid in existing().participants;
+
+      allow list: if isVerifiedUser()
+        && request.auth.uid in resource.data.participants;
+
+      allow create: if isValidId(challengeId)
+        && isOwner(incoming().challengerId)
+        && isValidChallenge(incoming(), challengeId)
+        && incoming().status == 'pending'
+        && incoming().winnerId == ''
+        && incoming().challengerProgress == 0
+        && incoming().challengerCorrect == 0
+        && incoming().challengerWrong == 0
+        && incoming().challengerStreak == 0
+        && incoming().challengerDurationMs == 0
+        && incoming().challengerFinished == false
+        && incoming().opponentProgress == 0
+        && incoming().opponentCorrect == 0
+        && incoming().opponentWrong == 0
+        && incoming().opponentStreak == 0
+        && incoming().opponentDurationMs == 0
+        && incoming().opponentFinished == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAcceptedFriendship(incoming().participants[0] + '_' + incoming().participants[1]);
+
+      allow update: if isValidId(challengeId)
+        && isVerifiedUser()
+        && request.auth.uid in existing().participants
+        && isValidChallenge(incoming(), challengeId)
+        && !(existing().status in ['completed', 'declined', 'cancelled'])
+        && incoming().challengeId == existing().challengeId
+        && incoming().challengerId == existing().challengerId
+        && incoming().opponentId == existing().opponentId
+        && incoming().participants == existing().participants
+        && incoming().subMode == existing().subMode
+        && incoming().difficulty == existing().difficulty
+        && incoming().seed == existing().seed
+        && incoming().questionCount == existing().questionCount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Opponent accepts pending challenge -> starts match
+          (
+            request.auth.uid == existing().opponentId
+            && existing().status == 'pending'
+            && incoming().status == 'in_progress'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action: Opponent declines pending challenge
+          (
+            request.auth.uid == existing().opponentId
+            && existing().status == 'pending'
+            && incoming().status == 'declined'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action: Challenger cancels pending challenge
+          (
+            request.auth.uid == existing().challengerId
+            && existing().status == 'pending'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action: Challenger updates own live progress / finishes
+          (
+            request.auth.uid == existing().challengerId
+            && existing().status == 'in_progress'
+            && !existing().challengerFinished
+            && incoming().challengerProgress >= existing().challengerProgress
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'challengerProgress', 'challengerCorrect', 'challengerWrong',
+              'challengerStreak', 'challengerDurationMs', 'challengerFinished',
+              'status', 'winnerId', 'updatedAt'
+            ])
+            && (
+              (incoming().challengerFinished && existing().opponentFinished && incoming().status == 'completed' && incoming().winnerId != '')
+              ||
+              (!(incoming().challengerFinished && existing().opponentFinished) && incoming().status == 'in_progress' && incoming().winnerId == '')
+            )
+          )
+          ||
+          // Action: Opponent updates own live progress / finishes
+          (
+            request.auth.uid == existing().opponentId
+            && existing().status == 'in_progress'
+            && !existing().opponentFinished
+            && incoming().opponentProgress >= existing().opponentProgress
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'opponentProgress', 'opponentCorrect', 'opponentWrong',
+              'opponentStreak', 'opponentDurationMs', 'opponentFinished',
+              'status', 'winnerId', 'updatedAt'
+            ])
+            && (
+              (incoming().opponentFinished && existing().challengerFinished && incoming().status == 'completed' && incoming().winnerId != '')
+              ||
+              (!(incoming().opponentFinished && existing().challengerFinished) && incoming().status == 'in_progress' && incoming().winnerId == '')
+            )
+          )
+        );
+
+      allow delete: if false;
     }
   }
 }

@@ -3,7 +3,7 @@ import { signOut } from 'firebase/auth';
 import { Check, LogOut, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { updateProfileIdentity, updateUserPreferences } from '../services/userService';
-import type { Difficulty, ThemeMode, UserPreferences, UserProfile } from '../types/game';
+import type { MentalDifficulty, ThemeMode, UserPreferences, UserProfile } from '../types/game';
 import { AvatarEditor } from './AvatarEditor';
 
 interface SettingsPageProps {
@@ -229,7 +229,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ profile }) => {
                   { id: 'facil', label: 'Fácil' },
                   { id: 'normal', label: 'Normal' },
                   { id: 'dificil', label: 'Difícil' },
-                ] as { id: Difficulty; label: string }[]).map((d) => {
+                ] as { id: MentalDifficulty; label: string }[]).map((d) => {
                   const active = profile.preferences.mentalDefaultDifficulty === d.id;
                   return (
                     <button

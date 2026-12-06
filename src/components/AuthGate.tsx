@@ -61,7 +61,7 @@ export const AuthGate: React.FC = () => {
               <Brain className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Cálculo Mental</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                10s por questão em fluxo infinito de agilidade.
+                10s iniciais com +1s por acerto em fluxo infinito.
               </p>
             </div>
             <div className="space-y-1.5">

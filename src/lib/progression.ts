@@ -1,16 +1,41 @@
-import { Difficulty, MatchRecord, PlayMode, RankInfo, SubMode, UserProfile } from '../types/game';
+import {
+  Difficulty,
+  MatchRecord,
+  MedalTier,
+  PlayMode,
+  PlayerMedalDef,
+  PlayerMedalState,
+  PlayerTitleDef,
+  PlayerTitleState,
+  RankInfo,
+  SubMode,
+  TitleRarity,
+  UserProfile,
+} from '../types/game';
 
-interface RankTierDef {
+export interface RankTierDef {
   name: string;
   minElo: number;
   maxElo: number;
   accentColor: string;
-  badgeBg: string;
-  badgeText: string;
   hasDivisions: boolean;
+  summary: string;
 }
 
-export const MAX_ELO = 3000;
+export interface RankDivisionRange {
+  division: 'III' | 'II' | 'I';
+  minElo: number;
+  maxElo: number;
+}
+
+export const MAX_ELO = 5000;
+
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+  facil: 'Fácil',
+  normal: 'Normal',
+  dificil: 'Difícil',
+  impossivel: 'Impossível',
+};
 
 const RANK_TIERS: RankTierDef[] = [
   {
@@ -18,58 +43,101 @@ const RANK_TIERS: RankTierDef[] = [
     minElo: 0,
     maxElo: 150,
     accentColor: '#B45309',
-    badgeBg: 'bg-amber-900/10 dark:bg-amber-900/30',
-    badgeText: 'text-amber-800 dark:text-amber-300',
     hasDivisions: true,
+    summary: 'Ponto de partida competitivo para construir ritmo e precisão.',
   },
   {
     name: 'Prata',
     minElo: 151,
     maxElo: 350,
     accentColor: '#64748B',
-    badgeBg: 'bg-slate-200/70 dark:bg-slate-700/60',
-    badgeText: 'text-slate-700 dark:text-slate-200',
     hasDivisions: true,
+    summary: 'Domínio consistente das operações fundamentais.',
   },
   {
     name: 'Ouro',
     minElo: 351,
     maxElo: 750,
     accentColor: '#D97706',
-    badgeBg: 'bg-yellow-500/15 dark:bg-yellow-500/20',
-    badgeText: 'text-yellow-700 dark:text-yellow-300',
     hasDivisions: true,
+    summary: 'Agilidade sólida em cálculo mental e equações.',
   },
   {
     name: 'Diamante',
     minElo: 751,
     maxElo: 1500,
     accentColor: '#0284C7',
-    badgeBg: 'bg-sky-500/15 dark:bg-sky-500/20',
-    badgeText: 'text-sky-700 dark:text-sky-300',
     hasDivisions: true,
+    summary: 'Alto índice de acertos sob pressão de tempo.',
   },
   {
     name: 'Axioma',
     minElo: 1501,
     maxElo: 2000,
     accentColor: '#4F46E5',
-    badgeBg: 'bg-indigo-500/15 dark:bg-indigo-500/20',
-    badgeText: 'text-indigo-700 dark:text-indigo-300',
     hasDivisions: true,
+    summary: 'Precisão analítica avançada em sistemas e desafios.',
   },
   {
     name: 'Supremo',
     minElo: 2001,
-    maxElo: MAX_ELO,
+    maxElo: 2800,
     accentColor: '#1D4ED8',
-    badgeBg: 'bg-blue-600/15 dark:bg-blue-500/25',
-    badgeText: 'text-blue-700 dark:text-blue-300',
+    hasDivisions: true,
+    summary: 'Elite competitiva com alto desempenho no modo Impossível.',
+  },
+  {
+    name: 'Grão-Mestre',
+    minElo: 2801,
+    maxElo: 3600,
+    accentColor: '#7C3AED',
+    hasDivisions: true,
+    summary: 'Controle absoluto de velocidade, foco e cálculo complexo.',
+  },
+  {
+    name: 'Transcendente',
+    minElo: 3601,
+    maxElo: 4400,
+    accentColor: '#E11D48',
+    hasDivisions: true,
+    summary: 'Maestria matemática acima do limite convencional.',
+  },
+  {
+    name: 'Infinito',
+    minElo: 4401,
+    maxElo: MAX_ELO,
+    accentColor: '#059669',
     hasDivisions: false,
+    summary: 'O ápice absoluto de 5.000 Elo no Axioma.',
   },
 ];
 
 export const ALL_RANK_TIERS = RANK_TIERS;
+
+export function getTierDivisions(tier: RankTierDef): RankDivisionRange[] {
+  if (!tier.hasDivisions) return [];
+  const span = tier.maxElo - tier.minElo + 1;
+  const maxSlot0Offset = Math.ceil(span / 3) - 1;
+  const maxSlot1Offset = Math.ceil((2 * span) / 3) - 1;
+
+  return [
+    {
+      division: 'III',
+      minElo: tier.minElo,
+      maxElo: Math.min(tier.maxElo, tier.minElo + maxSlot0Offset),
+    },
+    {
+      division: 'II',
+      minElo: Math.min(tier.maxElo, tier.minElo + maxSlot0Offset + 1),
+      maxElo: Math.min(tier.maxElo, tier.minElo + maxSlot1Offset),
+    },
+    {
+      division: 'I',
+      minElo: Math.min(tier.maxElo, tier.minElo + maxSlot1Offset + 1),
+      maxElo: tier.maxElo,
+    },
+  ];
+}
 
 export function clampElo(elo: number): number {
   return Math.max(0, Math.min(MAX_ELO, Math.round(elo)));
@@ -90,8 +158,6 @@ export function getRankFromElo(rawElo: number): RankInfo {
       maxElo: tier.maxElo,
       tierIndex,
       accentColor: tier.accentColor,
-      badgeBg: tier.badgeBg,
-      badgeText: tier.badgeText,
     };
   }
 
@@ -109,8 +175,6 @@ export function getRankFromElo(rawElo: number): RankInfo {
     maxElo: tier.maxElo,
     tierIndex,
     accentColor: tier.accentColor,
-    badgeBg: tier.badgeBg,
-    badgeText: tier.badgeText,
   };
 }
 
@@ -120,11 +184,14 @@ export function getXpRequiredForLevel(level: number): number {
 
 export function computeLevelState(totalXp: number): {
   level: number;
+  xpTotal: number;
   xpIntoCurrentLevel: number;
   xpNeededForNext: number;
+  xpRemainingForNext: number;
   progressPercent: number;
 } {
-  let remaining = Math.max(0, Math.floor(totalXp));
+  const safeTotal = Math.max(0, Math.floor(totalXp));
+  let remaining = safeTotal;
   let level = 0;
 
   while (true) {
@@ -132,8 +199,10 @@ export function computeLevelState(totalXp: number): {
     if (remaining < req) {
       return {
         level,
+        xpTotal: safeTotal,
         xpIntoCurrentLevel: remaining,
         xpNeededForNext: req,
+        xpRemainingForNext: Math.max(0, req - remaining),
         progressPercent: Math.min(100, Math.round((remaining / req) * 100)),
       };
     }
@@ -142,19 +211,107 @@ export function computeLevelState(totalXp: number): {
   }
 }
 
+export interface PlayerProgressSnapshot {
+  elo: number;
+  rank: RankInfo;
+  nextRankTier: RankTierDef | null;
+  eloProgressPct: number;
+  eloToNextTier: number;
+  levelState: ReturnType<typeof computeLevelState>;
+  totalCorrect: number;
+  totalWrong: number;
+  totalAttempts: number;
+  accuracyPct: number;
+  totalMatches: number;
+  totalTimeSeconds: number;
+  bestStreak: number;
+}
+
+export function getPlayerProgressSnapshot(profile: UserProfile): PlayerProgressSnapshot {
+  const elo = clampElo(profile.elo);
+  const rank = getRankFromElo(elo);
+  const nextRankTier =
+    rank.tierIndex < RANK_TIERS.length - 1 ? RANK_TIERS[rank.tierIndex + 1] : null;
+
+  const eloProgressPct = nextRankTier
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.round(((elo - rank.minElo) / (nextRankTier.minElo - rank.minElo)) * 100)
+        )
+      )
+    : Math.min(100, Math.round((elo / MAX_ELO) * 100));
+
+  const eloToNextTier = nextRankTier ? Math.max(0, nextRankTier.minElo - elo) : 0;
+  const levelState = computeLevelState(profile.xp);
+
+  const totalCorrect = Math.max(0, Math.floor(profile.totalCorrect));
+  const totalWrong = Math.max(0, Math.floor(profile.totalWrong));
+  const totalAttempts = totalCorrect + totalWrong;
+  const accuracyPct = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+
+  return {
+    elo,
+    rank,
+    nextRankTier,
+    eloProgressPct,
+    eloToNextTier,
+    levelState,
+    totalCorrect,
+    totalWrong,
+    totalAttempts,
+    accuracyPct,
+    totalMatches: Math.max(0, Math.floor(profile.totalMatches)),
+    totalTimeSeconds: Math.max(0, Math.floor(profile.totalTimeSeconds)),
+    bestStreak: Math.max(0, Math.floor(profile.bestStreak)),
+  };
+}
+
 export function getMatchDurationSeconds(subMode: SubMode, difficulty: Difficulty): number {
   if (subMode === 'basico') {
     if (difficulty === 'facil') return 80;
     if (difficulty === 'normal') return 60;
-    return 40;
+    if (difficulty === 'dificil') return 40;
+    return 30;
   }
   if (subMode === 'equacao') {
     if (difficulty === 'facil') return 120;
     if (difficulty === 'normal') return 90;
-    return 80;
+    if (difficulty === 'dificil') return 80;
+    return 70;
   }
   // Mental uses 10s per question
   return 10;
+}
+
+export function getQuestionEloDelta(
+  playMode: PlayMode,
+  subMode: SubMode,
+  difficulty: Difficulty,
+  isCorrect: boolean,
+  wrongPenalty = 1
+): number {
+  if (playMode !== 'ranked' && playMode !== 'mental') return 0;
+
+  if (subMode === 'mental') {
+    return isCorrect ? 5 : -Math.max(1, Math.abs(wrongPenalty));
+  }
+
+  if (!isCorrect) return 0;
+
+  if (subMode === 'equacao') {
+    if (difficulty === 'facil') return 50;
+    if (difficulty === 'normal') return 75;
+    if (difficulty === 'dificil') return 100;
+    return 225;
+  }
+
+  // Basico Ranked: per correct answer
+  if (difficulty === 'facil') return 5;
+  if (difficulty === 'normal') return 10;
+  if (difficulty === 'dificil') return 15;
+  return 25;
 }
 
 export interface RewardComputationInput {
@@ -166,6 +323,45 @@ export interface RewardComputationInput {
   bestStreak: number;
   mentalLiveEloDelta: number;
   currentElo: number;
+}
+
+export function getPlayModeXpMultiplier(playMode: PlayMode): number {
+  if (playMode === 'casual') return 0.5;
+  if (playMode === 'treino') return 0.25;
+  return 1;
+}
+
+export function getPerQuestionXp(
+  playMode: PlayMode,
+  subMode: SubMode,
+  difficulty: Difficulty
+): number {
+  let base = 0;
+  if (subMode === 'equacao') {
+    base =
+      difficulty === 'facil'
+        ? 14
+        : difficulty === 'normal'
+        ? 32
+        : difficulty === 'dificil'
+        ? 58
+        : 110;
+  } else if (subMode === 'mental') {
+    base = difficulty === 'facil' ? 3 : difficulty === 'normal' ? 8 : 15;
+  } else {
+    // Basico
+    base =
+      difficulty === 'facil'
+        ? 3
+        : difficulty === 'normal'
+        ? 8
+        : difficulty === 'dificil'
+        ? 15
+        : 28;
+  }
+
+  const mult = getPlayModeXpMultiplier(playMode);
+  return Math.max(1, Math.round(base * mult));
 }
 
 export function computeMatchRewards(input: RewardComputationInput): {
@@ -186,27 +382,51 @@ export function computeMatchRewards(input: RewardComputationInput): {
   const totalAttempts = correctCount + wrongCount;
   const accuracy = totalAttempts > 0 ? correctCount / totalAttempts : 0;
   const isEloActive = playMode === 'ranked' || playMode === 'mental';
+  const modeMultiplier = getPlayModeXpMultiplier(playMode);
 
-  // XP proportional to performance
-  const diffMultiplier = difficulty === 'facil' ? 1 : difficulty === 'normal' ? 1.35 : 1.75;
-  let xpEarned = 0;
+  let rawXp = 0;
 
   if (subMode === 'equacao') {
-    const perCorrectXp = difficulty === 'facil' ? 100 : difficulty === 'normal' ? 175 : 225;
-    xpEarned = correctCount * perCorrectXp;
+    const basePerCorrect =
+      difficulty === 'facil'
+        ? 14
+        : difficulty === 'normal'
+        ? 32
+        : difficulty === 'dificil'
+        ? 58
+        : 110;
+    rawXp = correctCount * basePerCorrect;
   } else if (subMode === 'mental') {
-    xpEarned = Math.round(correctCount * 22 * diffMultiplier + bestStreak * 4);
+    const basePerCorrect = difficulty === 'facil' ? 3 : difficulty === 'normal' ? 8 : 15;
+    const streakBonus =
+      bestStreak >= 10 ? Math.min(25, Math.floor(bestStreak / 5) * 3) : 0;
+    rawXp = correctCount * basePerCorrect + streakBonus;
   } else {
     // Basico
-    const baseCorrectXp = Math.round(correctCount * 18 * diffMultiplier);
-    const accuracyBonus = correctCount >= 3 ? Math.round(accuracy * 45 * diffMultiplier) : 0;
-    xpEarned = baseCorrectXp + accuracyBonus;
+    const basePerCorrect =
+      difficulty === 'facil'
+        ? 3
+        : difficulty === 'normal'
+        ? 8
+        : difficulty === 'dificil'
+        ? 15
+        : 28;
+    const accuracyBonus =
+      difficulty !== 'facil' && correctCount >= 5 && accuracy >= 0.8
+        ? difficulty === 'normal'
+          ? 8
+          : difficulty === 'dificil'
+          ? 15
+          : 30
+        : 0;
+    rawXp = correctCount * basePerCorrect + accuracyBonus;
   }
 
-  if (playMode === 'casual') {
-    xpEarned = Math.round(xpEarned * 0.75);
-  } else if (playMode === 'treino') {
-    xpEarned = Math.round(xpEarned * 0.55);
+  let xpEarned = Math.round(rawXp * modeMultiplier);
+
+  // Prevent rapid XP farming by quitting short/simple Fácil sessions early
+  if (difficulty === 'facil' && correctCount < 3) {
+    xpEarned = Math.min(xpEarned, correctCount * 2);
   }
 
   xpEarned = Math.max(0, Math.min(25000, xpEarned));
@@ -220,24 +440,26 @@ export function computeMatchRewards(input: RewardComputationInput): {
   if (subMode === 'mental') {
     rawEloDelta = mentalLiveEloDelta;
   } else if (subMode === 'equacao') {
-    const perCorrectElo = difficulty === 'facil' ? 50 : difficulty === 'normal' ? 75 : 100;
+    const perCorrectElo =
+      difficulty === 'facil'
+        ? 50
+        : difficulty === 'normal'
+        ? 75
+        : difficulty === 'dificil'
+        ? 100
+        : 225;
     rawEloDelta = correctCount * perCorrectElo;
   } else {
-    // Basico Ranked: Facil 10..50, Normal 50..100, Dificil 100..150
-    if (correctCount > 0) {
-      const range =
-        difficulty === 'facil'
-          ? { min: 10, max: 50, target: 14 }
-          : difficulty === 'normal'
-          ? { min: 50, max: 100, target: 12 }
-          : { min: 100, max: 150, target: 10 };
-
-      const volumeRatio = Math.min(1, correctCount / range.target);
-      const perfScore = 0.55 * accuracy + 0.45 * volumeRatio;
-      rawEloDelta = Math.round(range.min + perfScore * (range.max - range.min));
-    } else {
-      rawEloDelta = 0;
-    }
+    // Basico Ranked: per correct answer (+5 / +10 / +15 / +25)
+    const perCorrectElo =
+      difficulty === 'facil'
+        ? 5
+        : difficulty === 'normal'
+        ? 10
+        : difficulty === 'dificil'
+        ? 15
+        : 25;
+    rawEloDelta = correctCount * perCorrectElo;
   }
 
   const nextElo = clampElo(currentElo + rawEloDelta);
@@ -310,155 +532,395 @@ export function formatCountdown(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export type BadgeIconId =
-  | 'flag'
-  | 'check'
-  | 'flame'
-  | 'calendar'
-  | 'zap'
-  | 'trophy'
-  | 'brain'
-  | 'crown';
+export const MEDAL_TIER_META: Record<
+  MedalTier,
+  {
+    label: string;
+    color: string;
+    rimClass: string;
+    bgClass: string;
+    borderClass: string;
+    textClass: string;
+  }
+> = {
+  bronze: {
+    label: 'Bronze',
+    color: '#B45309',
+    rimClass: 'from-amber-700 to-amber-900',
+    bgClass: 'bg-amber-700/10 dark:bg-amber-600/12',
+    borderClass: 'border-amber-700/35 dark:border-amber-500/35',
+    textClass: 'text-amber-800 dark:text-amber-300',
+  },
+  prata: {
+    label: 'Prata',
+    color: '#64748B',
+    rimClass: 'from-slate-400 to-slate-600',
+    bgClass: 'bg-slate-500/10 dark:bg-slate-400/12',
+    borderClass: 'border-slate-400/45 dark:border-slate-500/45',
+    textClass: 'text-slate-700 dark:text-slate-200',
+  },
+  ouro: {
+    label: 'Ouro',
+    color: '#D97706',
+    rimClass: 'from-amber-400 to-amber-600',
+    bgClass: 'bg-amber-500/12 dark:bg-amber-400/12',
+    borderClass: 'border-amber-500/45 dark:border-amber-400/45',
+    textClass: 'text-amber-700 dark:text-amber-300',
+  },
+  platina: {
+    label: 'Platina',
+    color: '#0284C7',
+    rimClass: 'from-sky-400 to-blue-600',
+    bgClass: 'bg-sky-500/12 dark:bg-sky-400/12',
+    borderClass: 'border-sky-500/45 dark:border-sky-400/45',
+    textClass: 'text-sky-700 dark:text-sky-300',
+  },
+};
 
-export interface PlayerBadge {
-  id: string;
-  title: string;
-  description: string;
-  unlocked: boolean;
-  current: number;
-  target: number;
-  icon: BadgeIconId;
+export const PLAYER_MEDALS: PlayerMedalDef[] = [
+  {
+    id: 'medal_batismo',
+    title: 'Medalha de Batismo',
+    description: 'Conclua sua primeira partida no Axioma.',
+    tier: 'bronze',
+    icon: 'flag',
+  },
+  {
+    id: 'medal_centuriao',
+    title: 'Centurião Numérico',
+    description: 'Acerte 100 questões matemáticas acumuladas.',
+    tier: 'bronze',
+    icon: 'check',
+  },
+  {
+    id: 'medal_mira_precisa',
+    title: 'Mira Precisa',
+    description: 'Conclua uma partida com 10+ acertos e pelo menos 90% de precisão.',
+    tier: 'prata',
+    icon: 'target',
+  },
+  {
+    id: 'medal_reflexo_mental',
+    title: 'Reflexo Relâmpago',
+    description: 'Conclua 10 partidas no modo Mental.',
+    tier: 'prata',
+    icon: 'zap',
+  },
+  {
+    id: 'medal_ritmo_15',
+    title: 'Ritmo Inabalável',
+    description: 'Alcance uma sequência de 15 acertos seguidos em uma partida.',
+    tier: 'ouro',
+    icon: 'flame',
+  },
+  {
+    id: 'medal_algebrista',
+    title: 'Algebrista Consagrado',
+    description: 'Conclua 15 partidas no submodo Equação.',
+    tier: 'ouro',
+    icon: 'sigma',
+  },
+  {
+    id: 'medal_veterano',
+    title: 'Veterano da Arena',
+    description: 'Complete 50 partidas em qualquer modo de jogo.',
+    tier: 'ouro',
+    icon: 'trophy',
+  },
+  {
+    id: 'medal_vontade_ferro',
+    title: 'Vontade de Ferro',
+    description: 'Conclua 5 partidas Ranked na dificuldade Impossível.',
+    tier: 'platina',
+    icon: 'shield',
+  },
+];
+
+const MEDAL_MAP = new Map<string, PlayerMedalDef>(PLAYER_MEDALS.map((m) => [m.id, m]));
+
+export function getMedalById(medalId?: string): PlayerMedalDef | null {
+  if (!medalId) return null;
+  return MEDAL_MAP.get(medalId) ?? null;
 }
 
-function getTimestampMillis(ts: unknown): number {
-  if (!ts || typeof ts !== 'object') return 0;
-  const maybe = ts as { toMillis?: () => number };
-  return typeof maybe.toMillis === 'function' ? maybe.toMillis() : 0;
+export function evaluateSingleMatchMedalIds(input: {
+  playMode: PlayMode;
+  subMode: SubMode;
+  difficulty: Difficulty;
+  correctCount: number;
+  wrongCount: number;
+}): string[] {
+  const earned: string[] = [];
+  const total = input.correctCount + input.wrongCount;
+  const accuracy = total > 0 ? input.correctCount / total : 0;
+  if (input.correctCount >= 10 && accuracy >= 0.9) {
+    earned.push('medal_mira_precisa');
+  }
+  return earned;
 }
 
-function toDayNumber(ms: number): number {
-  const d = new Date(ms);
-  const utcDay = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  return Math.floor(utcDay / 86400000);
-}
-
-export function computePlayerBadges(
+export function computePlayerMedals(
   profile: UserProfile,
-  matches: MatchRecord[]
-): PlayerBadge[] {
-  const chronological = [...matches].sort(
-    (a, b) => getTimestampMillis(a.createdAt) - getTimestampMillis(b.createdAt)
-  );
+  matches: MatchRecord[] = []
+): PlayerMedalState[] {
+  const storedUnlocked = new Set(profile.unlockedMedalIds ?? []);
 
-  let currentWinStreak = 0;
-  let bestWinStreak = 0;
   let mentalMatches = 0;
-  const activeDayNumbers = new Set<number>();
+  let equacaoMatches = 0;
+  let impossibleRankedMatches = 0;
+  let hasHighAccuracyMatch = storedUnlocked.has('medal_mira_precisa');
 
-  for (const m of chronological) {
-    const isWin = m.correctCount > 0 && m.correctCount >= m.wrongCount;
-    if (isWin) {
-      currentWinStreak += 1;
-      if (currentWinStreak > bestWinStreak) bestWinStreak = currentWinStreak;
-    } else {
-      currentWinStreak = 0;
-    }
-
+  for (const m of matches) {
     if (m.playMode === 'mental' || m.subMode === 'mental') {
       mentalMatches += 1;
     }
-
-    const ms = getTimestampMillis(m.createdAt);
-    if (ms > 0) {
-      activeDayNumbers.add(toDayNumber(ms));
+    if (m.subMode === 'equacao') {
+      equacaoMatches += 1;
+    }
+    if (m.playMode === 'ranked' && m.difficulty === 'impossivel') {
+      impossibleRankedMatches += 1;
+    }
+    const attempts = m.correctCount + m.wrongCount;
+    if (m.correctCount >= 10 && attempts > 0 && m.correctCount / attempts >= 0.9) {
+      hasHighAccuracyMatch = true;
     }
   }
 
-  const sortedDays = Array.from(activeDayNumbers).sort((a, b) => a - b);
-  let currentDailyStreak = 0;
-  let bestDailyStreak = 0;
-  let prevDay: number | null = null;
-
-  for (const day of sortedDays) {
-    if (prevDay !== null && day === prevDay + 1) {
-      currentDailyStreak += 1;
-    } else {
-      currentDailyStreak = 1;
-    }
-    if (currentDailyStreak > bestDailyStreak) bestDailyStreak = currentDailyStreak;
-    prevDay = day;
-  }
-
-  const defs: Omit<PlayerBadge, 'unlocked'>[] = [
-    {
-      id: 'first_match',
-      title: 'Primeira Partida',
-      description: 'Conclua sua primeira partida na plataforma.',
-      current: Math.min(1, profile.totalMatches),
-      target: 1,
-      icon: 'flag',
-    },
-    {
-      id: '100_questions',
-      title: '100 Questões Resolvidas',
-      description: 'Acerte 100 questões matemáticas acumuladas.',
-      current: Math.min(100, profile.totalCorrect),
-      target: 100,
-      icon: 'check',
-    },
-    {
-      id: '5_win_streak',
-      title: 'Sequência de 5 Vitórias',
-      description: 'Vença 5 partidas seguidas com aproveitamento igual ou superior a 50%.',
-      current: Math.min(5, bestWinStreak),
-      target: 5,
-      icon: 'flame',
-    },
-    {
-      id: 'week_dedication',
-      title: 'Semana de Dedicação',
-      description: 'Pratique em 7 dias consecutivos no Axioma.',
-      current: Math.min(7, bestDailyStreak),
-      target: 7,
-      icon: 'calendar',
-    },
-    {
-      id: 'combo_15',
-      title: 'Precisão Cirúrgica',
-      description: 'Alcance uma sequência de 15 acertos seguidos em uma partida.',
-      current: Math.min(15, profile.bestStreak),
-      target: 15,
-      icon: 'zap',
-    },
-    {
-      id: 'gold_rank',
-      title: 'Patente Ouro',
-      description: 'Ultrapasse 350 pontos de Elo e alcance a patente Ouro.',
-      current: Math.min(351, profile.elo),
-      target: 351,
-      icon: 'trophy',
-    },
-    {
-      id: 'mental_10',
-      title: 'Mente Relâmpago',
-      description: 'Conclua 10 partidas no modo Mental.',
-      current: Math.min(10, mentalMatches),
+  const progressById: Record<string, { current: number; target: number }> = {
+    medal_batismo: { current: Math.min(1, profile.totalMatches), target: 1 },
+    medal_centuriao: { current: Math.min(100, profile.totalCorrect), target: 100 },
+    medal_mira_precisa: { current: hasHighAccuracyMatch ? 1 : 0, target: 1 },
+    medal_reflexo_mental: {
+      current: storedUnlocked.has('medal_reflexo_mental') ? 10 : Math.min(10, mentalMatches),
       target: 10,
-      icon: 'brain',
     },
-    {
-      id: '500_questions',
-      title: 'Mestre dos Números',
-      description: 'Acerte 500 questões acumuladas na carreira.',
-      current: Math.min(500, profile.totalCorrect),
-      target: 500,
-      icon: 'crown',
+    medal_ritmo_15: { current: Math.min(15, profile.bestStreak), target: 15 },
+    medal_algebrista: {
+      current: storedUnlocked.has('medal_algebrista') ? 15 : Math.min(15, equacaoMatches),
+      target: 15,
     },
-  ];
+    medal_veterano: { current: Math.min(50, profile.totalMatches), target: 50 },
+    medal_vontade_ferro: {
+      current: storedUnlocked.has('medal_vontade_ferro')
+        ? 5
+        : Math.min(5, impossibleRankedMatches),
+      target: 5,
+    },
+  };
 
-  return defs.map((b) => ({
-    ...b,
-    unlocked: b.current >= b.target,
-  }));
+  return PLAYER_MEDALS.map((def) => {
+    const prog = progressById[def.id] ?? { current: 0, target: 1 };
+    const unlocked = storedUnlocked.has(def.id) || prog.current >= prog.target;
+    return {
+      ...def,
+      unlocked,
+      current: unlocked ? prog.target : prog.current,
+      target: prog.target,
+    };
+  });
+}
+
+export function resolveEquippedMedal(
+  profile: UserProfile,
+  matches: MatchRecord[] = []
+): PlayerMedalDef | null {
+  const def = getMedalById(profile.equippedMedalId);
+  if (!def) return null;
+  const states = computePlayerMedals(profile, matches);
+  const match = states.find((m) => m.id === def.id);
+  return match?.unlocked ? def : null;
+}
+
+export const TITLE_RARITY_META: Record<
+  TitleRarity,
+  {
+    label: string;
+    color: string;
+    borderClass: string;
+    bgClass: string;
+    textClass: string;
+  }
+> = {
+  comum: {
+    label: 'Comum',
+    color: '#64748B',
+    borderClass: 'border-slate-300 dark:border-slate-700',
+    bgClass: 'bg-slate-100/90 dark:bg-slate-800/80',
+    textClass: 'text-slate-700 dark:text-slate-200',
+  },
+  raro: {
+    label: 'Raro',
+    color: '#0284C7',
+    borderClass: 'border-sky-500/40',
+    bgClass: 'bg-sky-500/10',
+    textClass: 'text-sky-700 dark:text-sky-300',
+  },
+  epico: {
+    label: 'Épico',
+    color: '#7C3AED',
+    borderClass: 'border-violet-500/45',
+    bgClass: 'bg-violet-500/12',
+    textClass: 'text-violet-700 dark:text-violet-300',
+  },
+  lendario: {
+    label: 'Lendário',
+    color: '#D97706',
+    borderClass: 'border-amber-500/50',
+    bgClass: 'bg-amber-500/12',
+    textClass: 'text-amber-700 dark:text-amber-300',
+  },
+  mitico: {
+    label: 'Mítico',
+    color: '#E11D48',
+    borderClass: 'border-rose-500/55',
+    bgClass: 'bg-rose-500/12',
+    textClass: 'text-rose-700 dark:text-rose-300',
+  },
+};
+
+export const PLAYER_TITLES: PlayerTitleDef[] = [
+  {
+    id: 'mestre_calculos_1k',
+    label: 'Mestre dos Cálculos',
+    description: 'Acerte 1.000 questões matemáticas acumuladas.',
+    rarity: 'raro',
+  },
+  {
+    id: 'sequencia_30',
+    label: 'Foco Impecável',
+    description: 'Alcance uma sequência de 30 acertos seguidos sem errar.',
+    rarity: 'epico',
+  },
+  {
+    id: 'equacao_perfeita_10',
+    label: 'Arquiteto das Equações',
+    description: 'Termine uma partida de Equação com 100% de precisão (mín. 10 acertos).',
+    rarity: 'epico',
+  },
+  {
+    id: 'mental_35',
+    label: 'Relâmpago Mental',
+    description: 'Acerte 35+ questões em uma única partida do modo Mental.',
+    rarity: 'epico',
+  },
+  {
+    id: 'impossivel_15',
+    label: 'Domador do Impossível',
+    description: 'Acerte 15+ questões em uma partida Ranked Impossível.',
+    rarity: 'lendario',
+  },
+  {
+    id: 'patente_infinito',
+    label: 'Axioma Infinito',
+    description: 'Alcance a patente máxima Infinito (4.401+ Elo).',
+    rarity: 'mitico',
+  },
+  {
+    id: 'senhor_do_tempo',
+    label: 'Senhor do Tempo',
+    description: 'Acumule 24 horas de tempo total de jogo no Axioma.',
+    rarity: 'mitico',
+  },
+];
+
+const TITLE_MAP = new Map<string, PlayerTitleDef>(PLAYER_TITLES.map((t) => [t.id, t]));
+
+export function getTitleById(titleId?: string): PlayerTitleDef | null {
+  if (!titleId) return null;
+  return TITLE_MAP.get(titleId) ?? null;
+}
+
+export function evaluateSingleMatchTitleIds(input: {
+  playMode: PlayMode;
+  subMode: SubMode;
+  difficulty: Difficulty;
+  correctCount: number;
+  wrongCount: number;
+}): string[] {
+  const earned: string[] = [];
+  if (input.subMode === 'mental' && input.correctCount >= 35) {
+    earned.push('mental_35');
+  }
+  if (input.subMode === 'equacao' && input.correctCount >= 10 && input.wrongCount === 0) {
+    earned.push('equacao_perfeita_10');
+  }
+  if (
+    input.playMode === 'ranked' &&
+    input.difficulty === 'impossivel' &&
+    input.correctCount >= 15
+  ) {
+    earned.push('impossivel_15');
+  }
+  return earned;
+}
+
+export function computePlayerTitles(
+  profile: UserProfile,
+  matches: MatchRecord[] = []
+): PlayerTitleState[] {
+  const storedUnlocked = new Set(profile.unlockedTitleIds ?? []);
+
+  let bestMentalCorrect = storedUnlocked.has('mental_35') ? 35 : 0;
+  let hasPerfectEquacao = storedUnlocked.has('equacao_perfeita_10');
+  let bestImpossibleCorrect = storedUnlocked.has('impossivel_15') ? 15 : 0;
+
+  for (const m of matches) {
+    if (m.subMode === 'mental' && m.correctCount > bestMentalCorrect) {
+      bestMentalCorrect = m.correctCount;
+    }
+    if (m.subMode === 'equacao' && m.correctCount >= 10 && m.wrongCount === 0) {
+      hasPerfectEquacao = true;
+    }
+    if (
+      m.playMode === 'ranked' &&
+      m.difficulty === 'impossivel' &&
+      m.correctCount > bestImpossibleCorrect
+    ) {
+      bestImpossibleCorrect = m.correctCount;
+    }
+  }
+
+  const elo = clampElo(profile.elo);
+  const totalPlaySeconds = Math.max(0, Math.floor(profile.totalTimeSeconds));
+  const twentyFourHoursSeconds = 24 * 3600;
+
+  const progressById: Record<string, { current: number; target: number }> = {
+    mestre_calculos_1k: { current: Math.min(1000, profile.totalCorrect), target: 1000 },
+    sequencia_30: { current: Math.min(30, profile.bestStreak), target: 30 },
+    equacao_perfeita_10: { current: hasPerfectEquacao ? 1 : 0, target: 1 },
+    mental_35: { current: Math.min(35, bestMentalCorrect), target: 35 },
+    impossivel_15: { current: Math.min(15, bestImpossibleCorrect), target: 15 },
+    patente_infinito: { current: Math.min(4401, elo), target: 4401 },
+    senhor_do_tempo: {
+      current: Math.min(twentyFourHoursSeconds, totalPlaySeconds),
+      target: twentyFourHoursSeconds,
+    },
+  };
+
+  return PLAYER_TITLES.map((def) => {
+    const prog = progressById[def.id] ?? { current: 0, target: 1 };
+    const unlocked = storedUnlocked.has(def.id) || prog.current >= prog.target;
+    return {
+      ...def,
+      unlocked,
+      current: unlocked ? prog.target : prog.current,
+      target: prog.target,
+      progressLabel:
+        def.id === 'senhor_do_tempo'
+          ? `${formatDurationCompact(unlocked ? twentyFourHoursSeconds : totalPlaySeconds)} / 24h`
+          : undefined,
+    };
+  });
+}
+
+export function resolveEquippedTitle(
+  profile: UserProfile,
+  matches: MatchRecord[] = []
+): PlayerTitleDef | null {
+  const def = getTitleById(profile.equippedTitleId);
+  if (!def) return null;
+  const states = computePlayerTitles(profile, matches);
+  const match = states.find((t) => t.id === def.id);
+  return match?.unlocked ? def : null;
 }
 
